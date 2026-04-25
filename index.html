@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Collatz Visualizer</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101418;
+      --panel: #171d24;
+      --panel-2: #1e2630;
+      --text: #eef3f8;
+      --muted: #aab6c3;
+      --line: #2d3845;
+      --accent: #55c7a7;
+      --accent-2: #6ea8fe;
+      --danger: #ff7676;
+      --warn: #ffd166;
+      --shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at top left, rgba(85, 199, 167, 0.16), transparent 30rem),
+        linear-gradient(180deg, #101418 0%, #121821 100%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.6;
+    }
+
+    .app {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 44px;
+    }
+
+    header {
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.7rem, 4vw, 3rem);
+      letter-spacing: 0;
+    }
+
+    h2 {
+      margin: 0 0 14px;
+      font-size: 1.1rem;
+    }
+
+    p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .card {
+      background: rgba(23, 29, 36, 0.92);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+
+    .notice {
+      display: grid;
+      gap: 10px;
+    }
+
+    .notice strong {
+      color: var(--text);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 14px;
+      align-items: end;
+    }
+
+    .field {
+      display: grid;
+      gap: 7px;
+      grid-column: span 3;
+    }
+
+    .field.wide {
+      grid-column: span 4;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      grid-column: span 5;
+    }
+
+    label {
+      color: var(--muted);
+      font-size: 0.92rem;
+      font-weight: 650;
+    }
+
+    input, select, button {
+      min-height: 42px;
+      border-radius: 8px;
+      font: inherit;
+    }
+
+    input, select {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: #0f141a;
+      color: var(--text);
+      padding: 9px 11px;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(85, 199, 167, 0.18);
+    }
+
+    button {
+      border: 1px solid transparent;
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 9px 14px;
+      cursor: pointer;
+      font-weight: 750;
+      transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      border-color: #425266;
+      background: #253140;
+    }
+
+    .primary {
+      background: linear-gradient(135deg, var(--accent), #3da4f0);
+      color: #071014;
+    }
+
+    .sample-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .sample-row button {
+      min-height: 34px;
+      padding: 6px 11px;
+      color: var(--muted);
+    }
+
+    .error {
+      display: none;
+      margin-top: 12px;
+      color: #220707;
+      background: var(--danger);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-weight: 750;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .metric {
+      background: #111820;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 13px;
+      min-width: 0;
+    }
+
+    .metric span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.82rem;
+      margin-bottom: 6px;
+    }
+
+    .metric strong {
+      display: block;
+      overflow-wrap: anywhere;
+      font-size: 1.03rem;
+    }
+
+    .status-ok {
+      color: var(--accent);
+    }
+
+    .status-warn {
+      color: var(--warn);
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar .field {
+      width: min(240px, 100%);
+      grid-column: auto;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 430px;
+    }
+
+    .note {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .table-wrap {
+      max-height: 520px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      min-width: 720px;
+      border-collapse: collapse;
+      background: #10161d;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--line);
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #1b2430;
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+
+    td {
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+
+    .range-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 14px;
+      align-items: end;
+    }
+
+    .range-grid .field {
+      grid-column: span 3;
+    }
+
+    .range-grid .actions {
+      grid-column: span 6;
+    }
+
+    .mini-summary {
+      margin-top: 12px;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 900px) {
+      .field, .field.wide, .actions, .range-grid .field, .range-grid .actions {
+        grid-column: span 12;
+      }
+
+      .summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .chart-wrap {
+        height: 360px;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .app {
+        width: min(100% - 20px, 1180px);
+        padding-top: 18px;
+      }
+
+      .card {
+        padding: 14px;
+      }
+
+      .summary-grid {
+        grid-template-columns: 1fr;
+      }
+
+      button {
+        width: 100%;
+      }
+
+      .sample-row button {
+        width: auto;
+        flex: 1 1 72px;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .app {
+        width: min(100% - 14px, 1180px);
+      }
+
+      .card {
+        padding: 12px;
+      }
+
+      .toolbar {
+        align-items: stretch;
+      }
+
+      .toolbar .field {
+        width: 100%;
+      }
+
+      .actions {
+        flex-direction: column;
+      }
+
+      .chart-wrap {
+        height: 300px;
+      }
+
+      table {
+        min-width: 640px;
+      }
+
+      th, td {
+        padding: 9px 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>Collatz Visualizer</h1>
+      <p>自然数を入力して、コラッツ操作で 1 に近づいていく様子を確認できます。</p>
+    </header>
+
+    <section class="card notice">
+      <p><strong>コラッツ予想とは:</strong> どんな正の整数から始めても、「偶数なら半分、奇数なら3倍して1を足す」という操作を繰り返すと、最終的に必ず 1 に到達すると考えられている未解決問題です。</p>
+      <p><strong>注意:</strong> このアプリはコラッツ予想を数学的に証明するものではありません。入力された自然数、または指定範囲の自然数について、計算結果を可視化して確認するためのものです。</p>
+      <p>計算には BigInt を使うため、表とCSVには巨大整数も正確な文字列として出力します。グラフ表示では Chart.js の都合で数値へ変換するため、Number.MAX_SAFE_INTEGER を超える値は近似表示になり、巨大数では描画が荒くなることがあります。</p>
+    </section>
+
+    <section class="card">
+      <h2>単一の自然数を調べる</h2>
+      <div class="form-grid">
+        <div class="field wide">
+          <label for="numberInput">自然数 n</label>
+          <input id="numberInput" type="text" inputmode="numeric" autocomplete="off" value="27" placeholder="例: 27">
+        </div>
+        <div class="field">
+          <label for="maxStepsInput">最大ステップ数</label>
+          <input id="maxStepsInput" type="text" inputmode="numeric" autocomplete="off" value="10000">
+        </div>
+        <div class="actions">
+          <button id="calculateBtn" class="primary" type="button">計算する</button>
+          <button id="resetBtn" type="button">リセット</button>
+          <button id="csvBtn" type="button" disabled>CSVダウンロード</button>
+        </div>
+      </div>
+      <div class="sample-row" aria-label="サンプル値">
+        <button type="button" data-sample="6">6</button>
+        <button type="button" data-sample="27">27</button>
+        <button type="button" data-sample="97">97</button>
+        <button type="button" data-sample="871">871</button>
+        <button type="button" data-sample="6171">6171</button>
+      </div>
+      <div id="errorBox" class="error" role="alert"></div>
+    </section>
+
+    <section class="card" id="summaryCard">
+      <h2>結果サマリー</h2>
+      <div id="summary" class="summary-grid"></div>
+    </section>
+
+    <section class="card">
+      <div class="toolbar">
+        <h2>折れ線グラフ</h2>
+        <div class="field">
+          <label for="scaleSelect">縦軸スケール</label>
+          <select id="scaleSelect">
+            <option value="linear">通常スケール</option>
+            <option value="logarithmic">対数スケール</option>
+          </select>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="sequenceChart"></canvas>
+      </div>
+      <p class="note">表示点が 5000 点を超える場合、グラフだけ間引いて描画します。サマリー、表、CSVは全データを保持します。</p>
+    </section>
+
+    <section class="card">
+      <h2>範囲スキャン: 1 から N まで</h2>
+      <div class="range-grid">
+        <div class="field">
+          <label for="rangeLimitInput">上限 N</label>
+          <input id="rangeLimitInput" type="text" inputmode="numeric" autocomplete="off" value="1000">
+        </div>
+        <div class="field">
+          <label for="rangeMaxStepsInput">最大ステップ数</label>
+          <input id="rangeMaxStepsInput" type="text" inputmode="numeric" autocomplete="off" value="10000">
+        </div>
+        <div class="actions">
+          <button id="rangeBtn" class="primary" type="button">範囲を計算する</button>
+        </div>
+      </div>
+      <div id="rangeErrorBox" class="error" role="alert"></div>
+      <p id="rangeSummary" class="mini-summary"></p>
+      <div class="chart-wrap">
+        <canvas id="rangeChart"></canvas>
+      </div>
+      <p class="note">上限 N は最大 100000 です。棒グラフは表示点が多い場合、最大 5000 点程度に間引いて表示します。</p>
+    </section>
+
+    <section class="card">
+      <div class="toolbar">
+        <h2>数列一覧</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ステップ</th>
+              <th>値</th>
+              <th>操作内容</th>
+            </tr>
+          </thead>
+          <tbody id="sequenceTable"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const MAX_CHART_POINTS = 5000;
+    const RANGE_LIMIT_MAX = 100000;
+
+    let sequenceChart = null;
+    let rangeChart = null;
+    let currentResult = null;
+
+    const elements = {
+      numberInput: document.getElementById("numberInput"),
+      maxStepsInput: document.getElementById("maxStepsInput"),
+      calculateBtn: document.getElementById("calculateBtn"),
+      resetBtn: document.getElementById("resetBtn"),
+      csvBtn: document.getElementById("csvBtn"),
+      errorBox: document.getElementById("errorBox"),
+      summary: document.getElementById("summary"),
+      scaleSelect: document.getElementById("scaleSelect"),
+      sequenceChart: document.getElementById("sequenceChart"),
+      sequenceTable: document.getElementById("sequenceTable"),
+      rangeLimitInput: document.getElementById("rangeLimitInput"),
+      rangeMaxStepsInput: document.getElementById("rangeMaxStepsInput"),
+      rangeBtn: document.getElementById("rangeBtn"),
+      rangeErrorBox: document.getElementById("rangeErrorBox"),
+      rangeSummary: document.getElementById("rangeSummary"),
+      rangeChart: document.getElementById("rangeChart")
+    };
+
+    function parseInput(value, label, options = {}) {
+      const text = String(value).trim();
+      const max = options.max ?? null;
+
+      if (text === "") {
+        throw new Error(`${label}を入力してください。`);
+      }
+
+      if (!/^[1-9][0-9]*$/.test(text)) {
+        throw new Error(`${label}は正の整数のみ入力できます。小数、負数、0、空欄、指数表記は使えません。`);
+      }
+
+      if (max !== null && BigInt(text) > BigInt(max)) {
+        throw new Error(`${label}は${max.toLocaleString()}以下にしてください。`);
+      }
+
+      return BigInt(text);
+    }
+
+    function collatzStep(n) {
+      if (n % 2n === 0n) {
+        return {
+          next: n / 2n,
+          operation: `${formatBigInt(n)} は偶数: n / 2 = ${formatBigInt(n / 2n)}`
+        };
+      }
+
+      return {
+        next: 3n * n + 1n,
+        operation: `${formatBigInt(n)} は奇数: 3n + 1 = ${formatBigInt(3n * n + 1n)}`
+      };
+    }
+
+    function computeSequence(start, maxSteps) {
+      const sequence = [start];
+      const operations = ["開始値"];
+      let n = start;
+      let step = 0;
+      let maxValue = start;
+      let maxStep = 0;
+      let success = n === 1n;
+
+      while (n !== 1n && step < maxSteps) {
+        const result = collatzStep(n);
+        n = result.next;
+        step += 1;
+        sequence.push(n);
+        operations.push(result.operation);
+
+        if (n > maxValue) {
+          maxValue = n;
+          maxStep = step;
+        }
+      }
+
+      if (n === 1n) {
+        success = true;
+      }
+
+      return {
+        initial: start,
+        sequence,
+        operations,
+        success,
+        stoppedByMaxSteps: !success,
+        steps: sequence.length - 1,
+        maxValue,
+        maxStep
+      };
+    }
+
+    function summarizeSequence(result) {
+      return {
+        successText: result.success ? "1に到達しました" : "最大ステップ数に到達",
+        success: result.success,
+        steps: result.steps,
+        maxValue: result.maxValue,
+        maxStep: result.maxStep,
+        initial: result.initial
+      };
+    }
+
+    function renderSummary(result) {
+      const items = [
+        ["到達状況", result.success ? "1に到達しました" : "最大ステップ数に到達", result.success ? "status-ok" : "status-warn"],
+        ["到達までのステップ数", result.success ? String(result.steps) : `${result.steps} で停止`, ""],
+        ["最大値", formatBigInt(result.maxValue), ""],
+        ["最大値に到達したステップ", String(result.maxStep), ""],
+        ["初期値", formatBigInt(result.initial), ""]
+      ];
+
+      elements.summary.innerHTML = items.map(([label, value, className]) => `
+        <div class="metric">
+          <span>${escapeHtml(label)}</span>
+          <strong class="${className}">${escapeHtml(value)}</strong>
+        </div>
+      `).join("");
+    }
+
+    function renderChart(result) {
+      const scaleType = elements.scaleSelect.value;
+      const sampled = downsampleForChart(result.sequence);
+      const data = sampled.map((item) => ({
+        x: item.step,
+        y: bigIntToChartNumber(item.value)
+      }));
+
+      if (sequenceChart) {
+        sequenceChart.destroy();
+      }
+
+      sequenceChart = new Chart(elements.sequenceChart, {
+        type: "line",
+        data: {
+          datasets: [{
+            label: `Collatz sequence for n = ${formatBigInt(result.initial)}`,
+            data,
+            borderColor: "#55c7a7",
+            backgroundColor: "rgba(85, 199, 167, 0.18)",
+            pointRadius: data.length > 400 ? 0 : 2,
+            pointHoverRadius: 5,
+            borderWidth: 2,
+            tension: 0.16
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          parsing: false,
+          plugins: {
+            title: {
+              display: true,
+              text: `Collatz sequence for n = ${formatBigInt(result.initial)}`,
+              color: "#eef3f8",
+              font: { size: 16, weight: "700" }
+            },
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title: (items) => `ステップ ${items[0].raw.x}`,
+                label: (item) => {
+                  const exact = result.sequence[item.raw.x];
+                  return `値: ${formatBigInt(exact)}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              type: "linear",
+              title: { display: true, text: "操作回数", color: "#aab6c3" },
+              ticks: { color: "#aab6c3" },
+              grid: { color: "rgba(170, 182, 195, 0.12)" }
+            },
+            y: {
+              type: scaleType,
+              min: scaleType === "logarithmic" ? 1 : undefined,
+              title: { display: true, text: "その時点の n", color: "#aab6c3" },
+              ticks: { color: "#aab6c3" },
+              grid: { color: "rgba(170, 182, 195, 0.12)" }
+            }
+          }
+        }
+      });
+    }
+
+    function renderTable(result) {
+      elements.sequenceTable.innerHTML = result.sequence.map((value, index) => `
+        <tr>
+          <td>${index}</td>
+          <td>${escapeHtml(formatBigInt(value))}</td>
+          <td>${escapeHtml(result.operations[index])}</td>
+        </tr>
+      `).join("");
+    }
+
+    function downloadCsv() {
+      if (!currentResult) return;
+
+      const rows = [["step", "value", "operation"]];
+      currentResult.sequence.forEach((value, index) => {
+        rows.push([String(index), formatBigInt(value), currentResult.operations[index]]);
+      });
+
+      const csv = rows.map((row) => row.map(csvEscape).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `collatz-${formatBigInt(currentResult.initial)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function formatBigInt(value) {
+      return value.toString();
+    }
+
+    function downsampleForChart(sequence) {
+      if (sequence.length <= MAX_CHART_POINTS) {
+        return sequence.map((value, step) => ({ step, value }));
+      }
+
+      const lastIndex = sequence.length - 1;
+      const stride = lastIndex / (MAX_CHART_POINTS - 1);
+      const sampled = [];
+      const used = new Set();
+
+      for (let i = 0; i < MAX_CHART_POINTS; i += 1) {
+        const step = Math.round(i * stride);
+        if (!used.has(step)) {
+          sampled.push({ step, value: sequence[step] });
+          used.add(step);
+        }
+      }
+
+      if (!used.has(lastIndex)) {
+        sampled.push({ step: lastIndex, value: sequence[lastIndex] });
+      }
+
+      return sampled;
+    }
+
+    function bigIntToChartNumber(value) {
+      const asNumber = Number(value);
+      if (Number.isFinite(asNumber)) {
+        return asNumber;
+      }
+
+      return Number.MAX_VALUE;
+    }
+
+    function runSingleCalculation() {
+      hideError(elements.errorBox);
+
+      try {
+        const start = parseInput(elements.numberInput.value, "自然数 n");
+        const maxSteps = Number(parseInput(elements.maxStepsInput.value, "最大ステップ数", { max: 1000000 }));
+        const result = computeSequence(start, maxSteps);
+        currentResult = result;
+
+        renderSummary(result);
+        renderChart(result);
+        renderTable(result);
+        elements.csvBtn.disabled = false;
+      } catch (error) {
+        showError(elements.errorBox, error.message);
+      }
+    }
+
+    function resetApp() {
+      elements.numberInput.value = "";
+      elements.maxStepsInput.value = "10000";
+      elements.summary.innerHTML = "";
+      elements.sequenceTable.innerHTML = "";
+      elements.csvBtn.disabled = true;
+      currentResult = null;
+      hideError(elements.errorBox);
+
+      if (sequenceChart) {
+        sequenceChart.destroy();
+        sequenceChart = null;
+      }
+    }
+
+    async function computeRange(limit, maxSteps, onProgress) {
+      const labels = [];
+      const stepCounts = [];
+      let reachedCount = 0;
+      let bestInitial = 1;
+      let bestSteps = 0;
+      let stoppedCount = 0;
+
+      for (let i = 1; i <= limit; i += 1) {
+        const result = computeSequence(BigInt(i), maxSteps);
+        labels.push(i);
+        stepCounts.push(result.steps);
+
+        if (result.success) {
+          reachedCount += 1;
+        } else {
+          stoppedCount += 1;
+        }
+
+        if (result.steps > bestSteps) {
+          bestSteps = result.steps;
+          bestInitial = i;
+        }
+
+        // 範囲計算では一定件数ごとにブラウザへ制御を返し、操作不能になるのを防ぐ。
+        if (i % 250 === 0 || i === limit) {
+          onProgress(i);
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+      }
+
+      return { labels, stepCounts, reachedCount, stoppedCount, bestInitial, bestSteps };
+    }
+
+    function renderRangeChart(data) {
+      const sampled = downsampleRange(data.labels, data.stepCounts);
+
+      if (rangeChart) {
+        rangeChart.destroy();
+      }
+
+      rangeChart = new Chart(elements.rangeChart, {
+        type: "bar",
+        data: {
+          labels: sampled.labels,
+          datasets: [{
+            label: "1に到達するまでのステップ数",
+            data: sampled.stepCounts,
+            backgroundColor: "rgba(110, 168, 254, 0.7)",
+            borderColor: "#6ea8fe",
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: "#eef3f8" } },
+            tooltip: {
+              callbacks: {
+                title: (items) => `初期値 n = ${items[0].label}`,
+                label: (item) => `ステップ数: ${item.raw}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              title: { display: true, text: "初期値 n", color: "#aab6c3" },
+              ticks: { color: "#aab6c3", maxRotation: 0, autoSkip: true, maxTicksLimit: 12 },
+              grid: { color: "rgba(170, 182, 195, 0.08)" }
+            },
+            y: {
+              beginAtZero: true,
+              title: { display: true, text: "ステップ数", color: "#aab6c3" },
+              ticks: { color: "#aab6c3" },
+              grid: { color: "rgba(170, 182, 195, 0.12)" }
+            }
+          }
+        }
+      });
+    }
+
+    function downsampleRange(labels, stepCounts) {
+      if (labels.length <= MAX_CHART_POINTS) {
+        return { labels, stepCounts };
+      }
+
+      const stride = labels.length / MAX_CHART_POINTS;
+      const sampledLabels = [];
+      const sampledSteps = [];
+
+      for (let i = 0; i < MAX_CHART_POINTS; i += 1) {
+        const index = Math.floor(i * stride);
+        sampledLabels.push(labels[index]);
+        sampledSteps.push(stepCounts[index]);
+      }
+
+      return { labels: sampledLabels, stepCounts: sampledSteps };
+    }
+
+    function runRangeCalculation() {
+      hideError(elements.rangeErrorBox);
+      elements.rangeSummary.textContent = "計算中...";
+      elements.rangeBtn.disabled = true;
+
+      // 描画を一度ブラウザへ返して、ボタン操作の反映が見えるようにする。
+      window.setTimeout(async () => {
+        try {
+          const limit = Number(parseInput(elements.rangeLimitInput.value, "上限 N", { max: RANGE_LIMIT_MAX }));
+          const maxSteps = Number(parseInput(elements.rangeMaxStepsInput.value, "最大ステップ数", { max: 1000000 }));
+          const data = await computeRange(limit, maxSteps, (done) => {
+            elements.rangeSummary.textContent =
+              `計算中... ${done.toLocaleString()} / ${limit.toLocaleString()} 件`;
+          });
+
+          elements.rangeSummary.textContent =
+            `1 から ${limit.toLocaleString()} までを計算しました。` +
+            `到達: ${data.reachedCount.toLocaleString()} 件、` +
+            `最大ステップ数で停止: ${data.stoppedCount.toLocaleString()} 件、` +
+            `最長は n = ${data.bestInitial.toLocaleString()} の ${data.bestSteps.toLocaleString()} ステップです。`;
+
+          renderRangeChart(data);
+        } catch (error) {
+          elements.rangeSummary.textContent = "";
+          showError(elements.rangeErrorBox, error.message);
+        } finally {
+          elements.rangeBtn.disabled = false;
+        }
+      }, 20);
+    }
+
+    function showError(box, message) {
+      box.textContent = message;
+      box.style.display = "block";
+    }
+
+    function hideError(box) {
+      box.textContent = "";
+      box.style.display = "none";
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function csvEscape(value) {
+      return `"${String(value).replaceAll('"', '""')}"`;
+    }
+
+    elements.calculateBtn.addEventListener("click", runSingleCalculation);
+    elements.resetBtn.addEventListener("click", resetApp);
+    elements.csvBtn.addEventListener("click", downloadCsv);
+    elements.scaleSelect.addEventListener("change", () => {
+      if (currentResult) renderChart(currentResult);
+    });
+    elements.rangeBtn.addEventListener("click", runRangeCalculation);
+
+    document.querySelectorAll("[data-sample]").forEach((button) => {
+      button.addEventListener("click", () => {
+        elements.numberInput.value = button.dataset.sample;
+        runSingleCalculation();
+      });
+    });
+
+    elements.numberInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") runSingleCalculation();
+    });
+
+    elements.maxStepsInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") runSingleCalculation();
+    });
+
+    runSingleCalculation();
+    runRangeCalculation();
+  </script>
+</body>
+</html>
